@@ -16,7 +16,8 @@ export function useServerAdjustedNow(): ServerAdjustedNow {
   useEffect(() => {
     let active = true;
     let unsubscribe: () => void = () => undefined;
-    const intervalId = window.setInterval(() => setLocalNow(Date.now()), 250);
+    // 1s é suficiente: o timer mostra segundos e o autopilot decide por fase.
+    const intervalId = window.setInterval(() => setLocalNow(Date.now()), 1_000);
 
     void import("@/lib/firebase/server-time-repository")
       .then(({ observeServerTimeOffset }) => {

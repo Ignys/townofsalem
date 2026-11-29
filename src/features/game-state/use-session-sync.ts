@@ -96,11 +96,24 @@ export function useSessionSync(key: string, code: string, open: boolean) {
     }
 
     const first = window.setTimeout(() => void refresh(), 0);
-    const interval = window.setInterval(() => void refresh(), 5000);
+    // Aba escondida não chama o servidor; ao voltar, atualiza na hora.
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       window.clearTimeout(first);
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [open, refresh]);
 
