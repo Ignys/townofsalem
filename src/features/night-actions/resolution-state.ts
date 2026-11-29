@@ -5,6 +5,22 @@ export type ResolutionApplicationDecision = "apply" | "already-applied" | "stale
 
 export const RESOLUTION_CLAIM_LEASE_MS = 30_000;
 
+/**
+ * Uma cópia de ação leva poucos segundos. Uma marca mais velha que isso ficou para trás
+ * (aba recarregada ou rede caiu no meio da cópia) e não deve segurar a noite.
+ */
+export const PENDING_ACTION_WRITE_LEASE_MS = 15_000;
+
+/** Há cópia de ação em andamento? Marcas antigas (`true`, sem horário) contam como abandonadas. */
+export function hasActivePendingActionWrites(
+  pending: NightSession["pendingActionWrites"],
+  now: number,
+): boolean {
+  return Object.values(pending ?? {}).some(
+    (startedAt) => typeof startedAt === "number" && now - startedAt < PENDING_ACTION_WRITE_LEASE_MS,
+  );
+}
+
 export function isResolutionClaimExpired(session: NightSession, now: number): boolean {
   return Boolean(
     session.resolutionApplyingId

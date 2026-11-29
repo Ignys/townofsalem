@@ -1,7 +1,7 @@
 "use client";
 
 import { createId } from "@/lib/utils/create-id";
-import { runTransaction } from "firebase/database";
+import { increment, runTransaction } from "firebase/database";
 
 import { readNightSession, readPublicGame } from "@/lib/firebase/game-access-repository";
 import { firebasePaths } from "@/lib/firebase/paths";
@@ -40,13 +40,15 @@ export async function saveHostNightAction(
     getDatabaseReference(sessionPath),
     (current: NightSession | null) => {
       if (!current || current.resolutionApplyingId || (current.resolutionAppliedAt && !current.rolledBackAt)) return;
-      return { ...current, pendingActionWrites: { ...(current.pendingActionWrites ?? {}), [pendingWriteId]: true } };
+      return { ...current, pendingActionWrites: { ...(current.pendingActionWrites ?? {}), [pendingWriteId]: Date.now() } };
     },
     { applyLocally: false },
   );
   if (!pendingResult.committed) throw new Error("night-locked");
 
   try {
+    // Entrada, revisão e liberação da marca numa única gravação atômica: uma ida ao
+    // servidor em vez de três, e a marca nunca sobra se a gravação passar.
     await applyAtomicUpdate({
       [firebasePaths.gameHostNightAction(gameId, entry.nightId, entry.id)]: entry,
       ...(wakeItemId
@@ -65,17 +67,15 @@ export async function saveHostNightAction(
         visibility: "host-only",
         payload: { nightId: entry.nightId, entryId: entry.id },
       },
-    });
-    const revisionResult = await runTransaction(
-      getDatabaseReference(firebasePaths.gameNightSessionActionsRevision(gameId, entry.nightId)),
-      (current: number | null) => (current ?? 0) + 1,
-      { applyLocally: false },
-    );
-    if (!revisionResult.committed) throw new Error("revision-conflict");
-  } finally {
-    await applyAtomicUpdate({
+      [firebasePaths.gameNightSessionActionsRevision(gameId, entry.nightId)]: increment(1) as unknown as number,
       [firebasePaths.gameNightSessionPendingActionWrite(gameId, entry.nightId, pendingWriteId)]: null,
     });
+  } catch (error: unknown) {
+    // Falhou: tenta liberar a marca. Se nem isso passar, ela expira sozinha.
+    await applyAtomicUpdate({
+      [firebasePaths.gameNightSessionPendingActionWrite(gameId, entry.nightId, pendingWriteId)]: null,
+    }).catch(() => undefined);
+    throw error;
   }
 }
 

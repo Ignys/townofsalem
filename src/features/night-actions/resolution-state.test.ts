@@ -6,7 +6,9 @@ import type { NightResolutionRecord, NightSession } from "@/types";
 import {
   canRollbackResolution,
   getResolutionApplicationDecision,
+  hasActivePendingActionWrites,
   isResolutionClaimExpired,
+  PENDING_ACTION_WRITE_LEASE_MS,
   RESOLUTION_CLAIM_LEASE_MS,
 } from "./resolution-state";
 
@@ -30,4 +32,13 @@ test("a concurrent resolution claim can only be recovered after its lease", () =
   assert.equal(isResolutionClaimExpired(claimed, 1_000 + RESOLUTION_CLAIM_LEASE_MS - 1), false);
   assert.equal(isResolutionClaimExpired(claimed, 1_000 + RESOLUTION_CLAIM_LEASE_MS), true);
   assert.equal(isResolutionClaimExpired(session, Number.MAX_SAFE_INTEGER), false);
+});
+
+test("an abandoned action copy stops holding the night after its lease", () => {
+  const now = 100_000;
+  assert.equal(hasActivePendingActionWrites(undefined, now), false);
+  assert.equal(hasActivePendingActionWrites({ a: now - 1_000 }, now), true);
+  assert.equal(hasActivePendingActionWrites({ a: now - PENDING_ACTION_WRITE_LEASE_MS }, now), false);
+  // Marcas antigas, sem horário, não seguram a noite.
+  assert.equal(hasActivePendingActionWrites({ a: true }, now), false);
 });

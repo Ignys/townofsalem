@@ -7,17 +7,21 @@ import type { PublicPlayerRecord } from "@/lib/firebase/schema";
 
 /** Quem já apertou "Pronto" na preparação deste dia. */
 export function useDawnReady(gameId: string, day: number | null | undefined) {
-  const [ready, setReady] = useState<Record<string, number>>({});
+  // Guarda de qual dia/partida veio o dado: ao virar o dia, o estado antigo ainda está aqui
+  // até o novo observador responder, e não pode contar como "todos prontos" no dia novo.
+  const [ready, setReady] = useState<{ key: string; value: Record<string, number> } | null>(null);
+  const key = day ? `${gameId}:${day}` : null;
 
   useEffect(() => {
     if (!day) return;
+    const currentKey = `${gameId}:${day}`;
     return observeDawnReady(gameId, day, {
-      onData: (value) => setReady(value ?? {}),
-      onError: () => setReady({}),
+      onData: (value) => setReady({ key: currentKey, value: value ?? {} }),
+      onError: () => setReady({ key: currentKey, value: {} }),
     });
   }, [day, gameId]);
 
-  return day ? ready : {};
+  return key && ready?.key === key ? ready.value : {};
 }
 
 /** Vivos que ainda não apertaram "Pronto". */

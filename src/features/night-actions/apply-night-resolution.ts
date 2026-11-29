@@ -28,7 +28,13 @@ import { getRoleById } from "@/data/roles";
 
 import { presentNightResolution } from "./night-resolution-presentation";
 import { buildPlayerDawnNightResults } from "./player-night-results";
-import { canRollbackResolution, captureAliveBefore, getResolutionApplicationDecision, isResolutionClaimExpired } from "./resolution-state";
+import {
+  canRollbackResolution,
+  captureAliveBefore,
+  getResolutionApplicationDecision,
+  hasActivePendingActionWrites,
+  isResolutionClaimExpired,
+} from "./resolution-state";
 
 async function claimResolution(
   gameId: string,
@@ -41,7 +47,7 @@ async function claimResolution(
     getDatabaseReference(firebasePaths.gameNightSession(gameId, record.nightId)),
     (current: NightSession | null) => {
       if (!current) return;
-      if (current.pendingActionWrites && Object.keys(current.pendingActionWrites).length > 0) {
+      if (hasActivePendingActionWrites(current.pendingActionWrites, Date.now())) {
         decision.value = "stale-preview";
         return;
       }
@@ -52,7 +58,8 @@ async function claimResolution(
         decision.value = "locked";
         return;
       }
-      return { ...current, resolutionApplyingId: attemptId, resolutionApplyingAt: now };
+      // Marcas abandonadas saem junto com a reserva.
+      return { ...current, pendingActionWrites: null, resolutionApplyingId: attemptId, resolutionApplyingAt: now };
     },
     { applyLocally: false },
   );
@@ -126,6 +133,38 @@ export async function applyNightResolution(
   const attemptId = createId();
   if ((await claimResolution(gameId, record, attemptId, now)) === "already-applied") return;
 
+  try {
+    await writeClaimedResolution(gameId, draft, record, attemptId, hostUid, game, players, privatePlayers, revivedUids, now);
+  } catch (error: unknown) {
+    await releaseResolutionClaim(gameId, draft.nightId, attemptId);
+    throw error;
+  }
+}
+
+/** Solta a reserva de uma tentativa que falhou, para a próxima não esperar o lease de 30s. */
+async function releaseResolutionClaim(gameId: string, nightId: string, attemptId: string): Promise<void> {
+  await runTransaction(
+    getDatabaseReference(firebasePaths.gameNightSession(gameId, nightId)),
+    (current: NightSession | null) => {
+      if (!current || current.resolutionApplyingId !== attemptId) return;
+      return { ...current, resolutionApplyingId: null, resolutionApplyingAt: null };
+    },
+    { applyLocally: false },
+  ).catch(() => undefined);
+}
+
+async function writeClaimedResolution(
+  gameId: string,
+  draft: Omit<NightResolutionRecord, "playerAliveBefore" | "cleanStatusBefore" | "appliedAt">,
+  record: NightResolutionRecord,
+  attemptId: string,
+  hostUid: string,
+  game: NonNullable<Awaited<ReturnType<typeof readPublicGame>>>,
+  players: NonNullable<Awaited<ReturnType<typeof readGamePlayers>>>,
+  privatePlayers: Awaited<ReturnType<typeof readHostPrivatePlayers>>,
+  revivedUids: readonly string[],
+  now: number,
+): Promise<void> {
   const session = await readNightSession(gameId, draft.nightId);
   if (!session || session.resolutionApplyingId !== attemptId) throw new Error("resolution-claim-lost");
 

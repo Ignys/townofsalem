@@ -74,7 +74,7 @@ games/
         resolutionApplyingId
         resolutionApplyingAt
         pendingActionWrites/
-          {writeId}: true
+          {writeId}: startedAt
         wakeChecklist/
           {wakeItemId}/
             itemId
@@ -154,7 +154,7 @@ The intended future access model is:
 - `settings/rolesAssignedAt` is a one-time assignment marker written in the same atomic update as the private assignments and the transition to `public/status: in-progress`. It contains no role data.
 - `statuses` is a map keyed by `statusId`, rather than an array. Stable keys support targeted updates and validation without rewriting an entire list. The application can normalize this map to the domain array when reading it.
 - A night is keyed by a stable `nightId`; `nightNumber` is only its human-readable sequence.
-- `actionsRevision` invalidates stale previews. Per-write markers under `pendingActionWrites` close the concurrency window between persisting an Action Log entry and incrementing its revision; resolution is rejected while any marker exists.
+- `actionsRevision` invalidates stale previews. Per-write markers under `pendingActionWrites` close the concurrency window between persisting an Action Log entry and incrementing its revision; resolution is rejected while any marker younger than 15s exists, so a marker left behind by a reload or dropped connection cannot hold the night forever.
 - `resolutionApplyingId` is an exclusive per-attempt token claimed transactionally before effects are written; `resolutionApplyingAt` gives the claim a short recovery lease. Repeating an applied resolution is idempotent, while a concurrent, different or stale resolution is rejected.
 - `nightResolutions` stores the current administrative view and `nightResolutionVersions` preserves each resolution identity, including rollback metadata.
 - Starting a phase persists its public pointer, timer and immutable session record in one multipath update. Pausing or resuming does not create a new session.

@@ -20,6 +20,7 @@ import {
   getNightResolutionPreviewEpoch,
 } from "./calculate-night-resolution-preview";
 import { registerNightApplier, type NightApplyOutcome } from "./night-apply-registry";
+import { hasActivePendingActionWrites } from "./resolution-state";
 import { presentNightResolution } from "./night-resolution-presentation";
 import { NightResolutionSections } from "./night-resolution-sections";
 
@@ -118,7 +119,8 @@ export function NightResolutionPreview({
   );
   const playerNames = useMemo(() => Object.fromEntries(players.map(({ uid, name }) => [uid, name])), [players]);
   const applied = Boolean(session.resolutionAppliedAt && !session.rolledBackAt);
-  const actionWritesPending = Object.keys(session.pendingActionWrites ?? {}).length > 0;
+  // eslint-disable-next-line react-hooks/purity -- marca velha deixa de contar no próximo render
+  const actionWritesPending = hasActivePendingActionWrites(session.pendingActionWrites, Date.now());
   const displayedResolution = applied
     && resolutionRecord
     && resolutionRecord.id === session.resolutionId
@@ -172,7 +174,7 @@ export function NightResolutionPreview({
       if (applied) return { kind: "already-applied" };
       // Regras da partida ainda carregando ou ações recém-confirmadas ainda sendo copiadas:
       // espera em vez de aplicar com dados incompletos.
-      if (!gameVariants.loaded || actionWritesPending) return { kind: "loading" };
+      if (!gameVariants.loaded || hasActivePendingActionWrites(session.pendingActionWrites, Date.now())) return { kind: "loading" };
       if (!preview) {
         return { kind: "blocked", reason: "Há ações inválidas na noite. Corrija-as antes de iniciar o dia." };
       }

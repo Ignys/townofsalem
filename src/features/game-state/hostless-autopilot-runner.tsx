@@ -39,7 +39,7 @@ function scaled(seconds: number | undefined): number | null {
 }
 
 /** Espera antes de tentar de novo um passo que falhou (ex.: ações ainda sendo salvas). */
-const RETRY_DELAY_MS = 3_000;
+const RETRY_DELAY_MS = 1_000;
 
 async function runStep(gameId: string, step: HostlessStep, serverTimeOffsetMs: number, pace: GamePace): Promise<void> {
   const seconds = HOSTLESS_PACE_SECONDS[pace];

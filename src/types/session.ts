@@ -30,6 +30,7 @@ export interface NightSession {
   actionsRevision?: number;
   resolutionApplyingId?: string | null;
   resolutionApplyingAt?: number | null;
-  pendingActionWrites?: Record<string, true>;
+  /** Início de cada cópia de ação em andamento (`true` em partidas antigas). */
+  pendingActionWrites?: Record<string, number | true>;
   deputyPromotion?: DeputyPromotionRecord;
 }
