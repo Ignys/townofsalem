@@ -284,3 +284,15 @@ test("Janitor consumes a clean only when the collective Mafia attack kills", () 
   assert.deepEqual(exhausted.cleanedPlayerUids, []);
   assert.deepEqual(exhausted.consumedResources, []);
 });
+
+test("Werewolf cannot kill the Serial Killer at night", () => {
+  const players = [
+    enginePlayer("werewolf", "werewolf", "neutral"),
+    enginePlayer("sk", "serial-killer", "neutral"),
+    enginePlayer("town", "townie"),
+  ];
+  const result = resolveNight(engineGame(players), [
+    engineAction("wolf", "werewolf", "werewolf", "full-moon-attack", ["sk", "town"]),
+  ]);
+  assert.deepEqual(result.deaths, ["town"]);
+});
