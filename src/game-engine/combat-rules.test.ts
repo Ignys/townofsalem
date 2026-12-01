@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { resolveNight } from "./resolve-night";
+import type { EngineGameState } from "./types";
 import { engineAction, engineGame, enginePlayer } from "./engine-test-fixtures";
 
 const firstChoice = { pickIndex: () => 0 };
@@ -295,4 +296,28 @@ test("Werewolf cannot kill the Serial Killer at night", () => {
     engineAction("wolf", "werewolf", "werewolf", "full-moon-attack", ["sk", "town"]),
   ]);
   assert.deepEqual(result.deaths, ["town"]);
+});
+
+function veteranVisitedByKillers(variants: EngineGameState["variants"] = {}) {
+  const players = [
+    enginePlayer("veteran", "veteran"),
+    enginePlayer("sk", "serial-killer"),
+    enginePlayer("werewolf", "werewolf"),
+  ];
+  return resolveNight(engineGame(players, { variants }), [
+    alert(),
+    engineAction("sk", "sk", "serial-killer", "attack", ["veteran"]),
+    engineAction("wolf", "werewolf", "werewolf", "full-moon-attack", ["veteran"]),
+  ], { randomSource: firstChoice });
+}
+
+test("Veteran on alert kills the visiting Werewolf but not the Serial Killer", () => {
+  assert.deepEqual(veteranVisitedByKillers().deaths, ["werewolf"]);
+});
+
+test("Werewolf survives the Veteran on a full moon when the variant is on", () => {
+  assert.deepEqual(
+    veteranVisitedByKillers({ werewolfImmuneDuringFullMoon: true }).deaths,
+    [],
+  );
 });
