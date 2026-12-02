@@ -1,5 +1,7 @@
 "use client";
 
+import { serverTimestamp } from "firebase/database";
+
 import { createId } from "@/lib/utils/create-id";
 import { ensureAnonymousUser } from "@/features/auth";
 import { firebaseAuth } from "@/lib/firebase/auth";
@@ -91,7 +93,7 @@ export async function createGame(roomNameInput: string): Promise<CreateGameResul
       [firebasePaths.roomCode(code)]: gameId,
       [firebasePaths.gameHostUid(gameId)]: uid,
       [firebasePaths.gamePublic(gameId)]: createInitialPublicGame(code),
-      [firebasePaths.openRoom(code)]: { name, createdAt: Date.now() },
+      [firebasePaths.openRoom(code)]: { name, createdAt: serverTimestamp() as unknown as number },
     });
   } catch (error: unknown) {
     try {

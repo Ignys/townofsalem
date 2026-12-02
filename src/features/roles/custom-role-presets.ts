@@ -1,6 +1,6 @@
 "use client";
 
-import { onValue, push, remove, set, type Unsubscribe } from "firebase/database";
+import { onValue, push, remove, serverTimestamp, set, type Unsubscribe } from "firebase/database";
 
 import { firebaseAuth } from "@/lib/firebase/auth";
 import { firebasePaths } from "@/lib/firebase/paths";
@@ -39,7 +39,7 @@ export async function saveCustomRolePreset(name: string, roleIds: readonly strin
   await set(push(getDatabaseReference(firebasePaths.rolePresets)), {
     name: name.trim(),
     roleIds: [...roleIds],
-    createdAt: Date.now(),
+    createdAt: serverTimestamp(),
     createdByUid: uid,
   });
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test, { after, before } from "node:test";
 
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { get, ref, remove, set, update } from "firebase/database";
+import { get, ref, remove, serverTimestamp, set, update } from "firebase/database";
 
 let environment: RulesTestEnvironment;
 const projectId = "demo-townofsalem";
@@ -691,3 +691,16 @@ test("the graveyard reveals dead roles to every player while only the host burie
   await assertFails(set(ref(host, "games/game/graveyard/other"), { roleId: "mafioso", cleaned: false }));
   await assertFails(set(ref(host, "games/game/graveyard/ghost"), { cleaned: true, diedAt: 10 }));
 });
+
+test("a signed-in user creates a room: reserve the code, then write the game in one update", async () => {
+  const db = environment.authenticatedContext("creator").database();
+  const gameId = "game-created-0000001";
+  await assertSucceeds(set(ref(db, "roomCodes/QWERTY"), { gameId, reservedByUid: "creator" }));
+  await assertSucceeds(update(ref(db), {
+    "roomCodes/QWERTY": gameId,
+    [`games/${gameId}/hostUid`]: "creator",
+    [`games/${gameId}/public`]: { code: "QWERTY", status: "lobby", phase: "lobby", day: 0, phaseEndsAt: null, timerPaused: false, timerRemainingMs: null },
+    "openRooms/QWERTY": { name: "Sala", createdAt: serverTimestamp() },
+  }));
+});
+
